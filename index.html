@@ -246,7 +246,7 @@ function startGame() {
   started = true;
   renderer.domElement.requestPointerLock();
 }
-
+window.startGame = startGame;
 renderer.domElement.addEventListener('click', () => {
   if (started && !locked) {
     renderer.domElement.requestPointerLock();
