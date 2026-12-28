@@ -1,1 +1,541 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>أصداء المرصد | Echoes of the Observatory</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #050b18;
+  color: #eafaff;
+  font-family: Arial, sans-serif;
+}
+canvas {
+  display: block;
+}
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, #18334c, #030711);
+  text-align: center;
+  padding: 20px;
+}
+.card {
+  max-width: 600px;
+  padding: 35px;
+  border: 1px solid #54d8ec;
+  border-radius: 18px;
+  background: #091727ee;
+  box-shadow: 0 0 45px #168ba455;
+}
+h1 {
+  color: #70e9f5;
+  font-size: 38px;
+}
+p {
+  line-height: 2;
+  color: #d0e4ef;
+}
+button {
+  background: #126579;
+  color: white;
+  border: 1px solid #70e9f5;
+  padding: 12px 25px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 16px;
+}
+button:hover {
+  background: #188aa0;
+}
+#hud {
+  display: none;
+  position: fixed;
+  top: 15px;
+  left: 15px;
+  width: 280px;
+  padding: 15px;
+  background: #071525dd;
+  border: 1px solid #54d8ec;
+  border-radius: 12px;
+}
+#hint {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #071525dd;
+  padding: 10px 20px;
+  border-radius: 10px;
+}
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <div class="card">
+    <h1>أصداء المرصد</h1>
+    <h3>الفصل الأول: الإشارة المفقودة</h3>
+    <p>
+      منذ اثني عشر عاماً اختفى فريق علمي داخل مرصد أوريون.
+      لم تصل أي إشارة منهم منذ ذلك الحين.
+      في هذه الليلة استقبل جهازك رسالة غريبة:
+      «إذا سمعت الصدى، فلا تتبع الضوء... افهمه».
+    </p>
+    <button onclick="startGame()">ابدأ الاستكشاف</button>
+  </div>
+</div>
+
+<div id="hud">
+  <h3>مهمتك الحالية</h3>
+  <p id="objective">استكشف المرصد وابحث عن مصدر الإشارة.</p>
+</div>
+
+<div id="hint">W A S D للحركة | الماوس للنظر | E للتفاعل</div>
+</body>
+</html>
+
+</body>
+
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// إنشاء العالم
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x071322);
+scene.fog = new THREE.Fog(0x071322, 15, 65);
+
+// الكاميرا
+const camera = new THREE.PerspectiveCamera(
+  75, innerWidth / innerHeight, 0.1, 100
+);
+camera.position.set(0, 1.7, 8);
+
+// محرك العرض
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// الإضاءة
+scene.add(new THREE.HemisphereLight(0x9acfff, 0x172033, 1.5));
+
+const light = new THREE.DirectionalLight(0xffffff, 2);
+light.position.set(-5, 10, 5);
+light.castShadow = true;
+scene.add(light);
+
+const blueLight = new THREE.PointLight(0x21c8ff, 30, 25);
+blueLight.position.set(0, 4, -10);
+scene.add(blueLight);
+
+// المواد
+const floorMat = new THREE.MeshStandardMaterial({
+  color: 0x253343,
+  roughness: 0.8
+});
+
+const wallMat = new THREE.MeshStandardMaterial({
+  color: 0x34485a,
+  roughness: 0.7
+});
+
+const glowMat = new THREE.MeshStandardMaterial({
+  color: 0x35dafa,
+  emissive: 0x087d9b,
+  emissiveIntensity: 2
+});
+
+// دالة إنشاء المجسمات
+function makeBox(x, y, z, w, h, d, material) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// أرضية المرصد
+makeBox(0, -0.2, -5, 30, 0.4, 35, floorMat);
+
+// الجدران الخارجية
+makeBox(0, 5, -22.5, 30, 10, 0.5, wallMat);
+makeBox(-15, 5, -5, 0.5, 10, 35, wallMat);
+makeBox(15, 5, -5, 0.5, 10, 35, wallMat);
+
+// جدران داخلية لتقسيم المرصد
+makeBox(-8, 4, -8, 0.5, 8, 20, wallMat);
+makeBox(8, 4, -8, 0.5, 8, 20, wallMat);
+
+// أعمدة مضيئة
+for (let z = -19; z < 10; z += 6) {
+  for (let x of [-13, 13]) {
+    makeBox(x, 2, z, 0.6, 4, 0.6, wallMat);
+    makeBox(x, 4.1, z, 0.9, 0.12, 0.9, glowMat);
+  }
+}
+
+// منصة في نهاية القاعة
+makeBox(0, 0.5, -19, 5, 1, 2, wallMat);
+makeBox(0, 1.1, -19, 2, 0.15, 0.15, glowMat);
+
+// شخصية اللاعب: أرجل ويدان ظاهرتان
+const playerBody = new THREE.Group();
+camera.add(playerBody);
+scene.add(camera);
+
+const suit = new THREE.MeshStandardMaterial({
+  color: 0x29455d
+});
+
+const boots = new THREE.MeshStandardMaterial({
+  color: 0x111820
+});
+
+function limb(w, h, d, x, y, z, material) {
+  const part = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+  part.position.set(x, y, z);
+  playerBody.add(part);
+  return part;
+}
+
+const leftLeg = limb(.2, .7, .22, -.2, -.8, -.4, suit);
+const rightLeg = limb(.2, .7, .22, .2, -.8, -.4, suit);
+
+limb(.23, .15, .3, -.2, -1.2, -.45, boots);
+limb(.23, .15, .3, .2, -1.2, -.45, boots);
+
+const leftArm = limb(.15, .6, .17, -.48, -.35, -.5, suit);
+const rightArm = limb(.15, .6, .17, .48, -.35, -.5, suit);
+
+// الحركة
+let started = false;
+let locked = false;
+let yaw = 0;
+let pitch = 0;
+let sensitivity = 1;
+let walkingTime = 0;
+
+const keys = {};
+
+function startGame() {
+  document.getElementById('intro').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  started = true;
+  renderer.domElement.requestPointerLock();
+}
+
+renderer.domElement.addEventListener('click', () => {
+  if (started && !locked) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+});
+
+document.addEventListener('mousemove', e => {
+  if (!locked) return;
+
+  yaw -= e.movementX * 0.002 * sensitivity;
+  pitch -= e.movementY * 0.002 * sensitivity;
+
+  pitch = Math.max(-1.3, Math.min(1.3, pitch));
+  camera.rotation.set(pitch, yaw, 0, 'YXZ');
+});
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+});
+
+document.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
+
+// حلقة تشغيل اللعبة
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(clock.getDelta(), 0.04);
+
+  if (started && locked) {
+    const forward = new THREE.Vector3(
+      -Math.sin(yaw), 0, -Math.cos(yaw)
+    );
+
+    const right = new THREE.Vector3(
+      Math.cos(yaw), 0, -Math.sin(yaw)
+    );
+
+    const direction = new THREE.Vector3();
+
+    if (keys.KeyW) direction.add(forward);
+    if (keys.KeyS) direction.sub(forward);
+    if (keys.KeyD) direction.add(right);
+    if (keys.KeyA) direction.sub(right);
+
+    if (direction.lengthSq() > 0) {
+      direction.normalize();
+      camera.position.addScaledVector(direction, 5 * delta);
+      walkingTime += delta;
+    }
+
+    camera.position.x = THREE.MathUtils.clamp(
+      camera.position.x, -14, 14
+    );
+
+    camera.position.z = THREE.MathUtils.clamp(
+      camera.position.z, -21, 11
+    );
+
+    const moving = direction.lengthSq() > 0;
+
+    leftLeg.rotation.x = moving
+      ? Math.sin(walkingTime * 9) * 0.5 : 0;
+
+    rightLeg.rotation.x = moving
+      ? -Math.sin(walkingTime * 9) * 0.5 : 0;
+
+    leftArm.rotation.x = moving
+      ? -Math.sin(walkingTime * 9) * 0.3 : 0;
+
+    rightArm.rotation.x = moving
+      ? Math.sin(walkingTime * 9) * 0.3 : 0;
+  }
+
+  blueLight.intensity =
+    25 + Math.sin(clock.elapsedTime * 2) * 5;
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// تغيير حجم الشاشة
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+
+
+// حلقة تشغيل اللعبة
+
+
+// ==============================
+// نظام الألغاز والتفاعل
+// ==============================
+
+const stations = [];
+
+function createStation(x, z, title, question, answer, success) {
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 1.3, 1),
+    wallMat
+  );
+  base.position.set(x, 0.65, z);
+  base.castShadow = true;
+  scene.add(base);
+
+  const screen = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.55, 0.08),
+    glowMat
+  );
+  screen.position.set(x, 1.55, z - 0.05);
+  scene.add(screen);
+
+  stations.push({
+    position: new THREE.Vector3(x, 1.5, z),
+    title,
+    question,
+    answer,
+    success,
+    screen,
+    solved: false
+  });
+}
+
+// المحطة الأولى
+createStation(
+  -5, -6,
+  'لوحة الترددات',
+  'تظهر الأرقام التالية: 3 ثم 6 ثم 9. ما الرقم التالي؟',
+  '12',
+  'تمت معايرة الترددات!'
+);
+
+// المحطة الثانية
+createStation(
+  5, -6,
+  'ذاكرة الضوء',
+  'تذكّر ترتيب الألوان: أزرق، أخضر، بنفسجي. اكتب أول حرف من كل لون بالإنجليزية.',
+  'bgp',
+  'استعادت المحطة ذاكرة الضوء!'
+);
+
+// المحطة الثالثة
+createStation(
+  0, -17,
+  'قفل المنطق',
+  'كل النجوم أجرام مضيئة. هل كل جرم مضيء نجم؟ أجب بنعم أو لا.',
+  'لا',
+  'تم فتح قفل المرصد!'
+);
+
+// واجهة اللغز
+const puzzleUI = document.createElement('div');
+
+puzzleUI.style.cssText = `
+position:fixed;
+inset:0;
+display:none;
+align-items:center;
+justify-content:center;
+background:#000b;
+z-index:20;
+padding:20px;
+`;
+
+puzzleUI.innerHTML = `
+<div style="
+background:#091a2b;
+border:1px solid #55dff5;
+border-radius:16px;
+padding:25px;
+width:min(420px,100%);
+text-align:center;
+color:white;
+">
+<h2 id="puzzleTitle" style="color:#70e9f5"></h2>
+<p id="puzzleQuestion"></p>
+<input id="puzzleAnswer" placeholder="اكتب إجابتك"
+style="
+width:100%;
+padding:12px;
+font-size:20px;
+background:#10283b;
+color:white;
+border:1px solid #55dff5;
+border-radius:8px;
+text-align:center;
+">
+<p id="puzzleFeedback"></p>
+<button id="checkPuzzle">تحقق</button>
+<button id="exitPuzzle">إغلاق</button>
+</div>
+`;
+
+document.body.appendChild(puzzleUI);
+
+let currentStation = null;
+let solvedCount = 0;
+
+function showPuzzle(station) {
+  currentStation = station;
+
+  document.getElementById('puzzleTitle').textContent =
+    station.title;
+
+  document.getElementById('puzzleQuestion').textContent =
+    station.question;
+
+  document.getElementById('puzzleAnswer').value = '';
+  document.getElementById('puzzleFeedback').textContent = '';
+
+  puzzleUI.style.display = 'flex';
+
+  document.exitPointerLock();
+  locked = false;
+}
+
+document.getElementById('checkPuzzle').onclick = () => {
+  if (!currentStation) return;
+
+  const answer = document
+    .getElementById('puzzleAnswer')
+    .value.trim().toLowerCase();
+
+  if (answer === currentStation.answer) {
+    currentStation.solved = true;
+    currentStation.screen.material = new THREE.MeshStandardMaterial({
+      color: 0x42ed9b,
+      emissive: 0x087c45,
+      emissiveIntensity: 2
+    });
+
+    solvedCount++;
+
+    document.getElementById('puzzleFeedback').textContent =
+      currentStation.success;
+
+    document.getElementById('objective').textContent =
+      solvedCount === 3
+        ? 'اكتملت جميع الألغاز! لقد كشفت سر الإشارة.'
+        : `تم حل ${solvedCount} من 3 ألغاز. تابع البحث.`;
+
+    currentStation = null;
+
+    setTimeout(() => {
+      puzzleUI.style.display = 'none';
+    }, 1300);
+
+  } else {
+    document.getElementById('puzzleFeedback').textContent =
+      'إجابة غير صحيحة. حاول مرة أخرى.';
+  }
+};
+
+document.getElementById('exitPuzzle').onclick = () => {
+  puzzleUI.style.display = 'none';
+  currentStation = null;
+};
+
+// زر E للتفاعل مع المحطات
+document.addEventListener('keydown', event => {
+  if (event.code !== 'KeyE') return;
+  if (!started || currentStation) return;
+
+  let closest = null;
+  let distance = 2.5;
+
+  for (const station of stations) {
+    if (station.solved) continue;
+
+    const d = camera.position.distanceTo(station.position);
+
+    if (d < distance) {
+      distance = d;
+      closest = station;
+    }
+  }
+
+  if (closest) {
+    showPuzzle(closest);
+  }
+});
